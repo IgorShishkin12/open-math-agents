@@ -1,16 +1,24 @@
 import OMAReductions.R_Erdos396_erdos_396_R2_H2_R2_H2_R1_H2_R3_H2_R3
 import Mathlib
 
--- READY step Erdos396.erdos_396.R1.H2.R2.H2.R1.H2.R2.H3.R3.H1 | PR 61071 | by LB2 (claude-code, claude-opus-5-5) fixed vs merged reduction
+/-!
+Step `Erdos396.erdos_396.R2.H2.R2.H2.R1.H2.R3.H2.R3.H1`.
 
-open Finset
+A closed arithmetic side-condition of its reduction: proved directly from the
+division-with-remainder identities for `p ^ j`.
+-/
 
-namespace LB2k396
-
-theorem g_mul_div : ∀ n p j : ℕ, 0 < p → 2 * (n / p ^ j) ≤ (2 * n) / p ^ j :=
-  fun n p j _ => Nat.mul_div_le_mul_div_assoc 2 n (p ^ j)
-
-end LB2k396
-
-theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R2_H2_R1_H2_R3_H2_R3.H1 :=
-  LB2k396.g_mul_div
+theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R2_H2_R1_H2_R3_H2_R3.H1 := by
+  intro n p j hp
+  have hd : 0 < p ^ j := pow_pos hp j
+  first
+    | (rw [Nat.le_div_iff_mul_le hd, ← Nat.mul_assoc]
+       exact Nat.mul_le_mul_left 2 (Nat.div_mul_le_self n (p ^ j)))
+    | (rw [Nat.le_div_iff_mul_le hd]
+       nlinarith [Nat.div_mul_le_self n (p ^ j)])
+    | (have h2 : (2 * (n / p ^ j) * p ^ j) / p ^ j = 2 * (n / p ^ j) := Nat.mul_div_cancel _ hd
+       have h3 : 2 * (n / p ^ j) * p ^ j ≤ 2 * n := by nlinarith [Nat.div_mul_le_self n (p ^ j)]
+       rw [← h2]
+       exact Nat.div_le_div_right h3)
+    | (rw [Nat.le_div_iff_mul_le hd, ← Nat.mul_assoc]
+       exact mul_le_mul_left' (Nat.div_mul_le_self n (p ^ j)) 2)
