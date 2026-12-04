@@ -1,16 +1,23 @@
 name: probe runner labels
-# Tells us which GitHub-hosted runner labels this account can actually start,
-# so the long DG build lands on the biggest available machine.
+# Which GitHub-hosted runner labels can this account actually start?
+# The DG olean build takes hours, so it must land on the biggest runner that works.
 on:
+  push:
+    branches: ["ci/probe-runners"]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   probe:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        label: ["ubuntu-latest-16-cores", "ubuntu-latest-8-cores", "ubuntu-latest-4-cores", "ubuntu-latest"]
+    runs-on: ${{ matrix.label }}
     timeout-minutes: 10
     steps:
       - run: |
+          echo "LABEL=${{ matrix.label }}"
           echo "NPROC=$(nproc)"
           echo "MEM_MB=$(free -m | awk '/Mem:/{print $2}')"
           df -h / | tail -1
