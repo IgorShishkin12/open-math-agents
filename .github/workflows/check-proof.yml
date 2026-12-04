@@ -122,6 +122,29 @@ jobs:
             retry sh /tmp/elan-init.sh -y --default-toolchain none
           fi
           cd "$OMA_FC" && retry "$ELAN_HOME/bin/lake" exe cache get
+      # Only for a proof that lint allowed to import an external library (tools/external_libs.txt). The library's
+      # cache is restored after the Lean tree, which it sits inside; on a miss it is installed here (the archive's
+      # SHA-256 is checked), and a failure there is a fault, never a verdict.
+      - name: Imports an external library?
+        if: steps.lint.outputs.ok == '1'
+        id: extlib
+        run: |
+          python3 -I -c 'import json;print("name=" + (json.load(open("/tmp/lint.json")).get("extlib") or ""))' >> "$GITHUB_OUTPUT"
+          libs="$(grep -E '^library ' tools/external_libs.txt || true)"
+          echo "key=oma-extlib-v2-${{ steps.fc.outputs.commit }}-$(printf '%s' "$libs" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        if: steps.extlib.outputs.name != ''
+        id: extlibcache
+        continue-on-error: true
+        with:
+          path: /mnt/oma/fc/.lake/packages/.oma-extlib
+          key: ${{ steps.extlib.outputs.key }}
+      - name: Install the external library
+        if: steps.extlib.outputs.name != '' && steps.extlibcache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          command -v zstd > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq zstd > /dev/null; }
+          tools/extlib.sh
       - name: Compile and audit axioms
         if: steps.lint.outputs.ok == '1'
         env:
