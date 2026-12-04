@@ -4,6 +4,7 @@ name: DG PoincareLib olean build (sliced)
 # That archive is what tools/extlib.sh downloads for the pinned external library.
 #
 # The closure is ~14,200 modules, which does not fit in one job's time limit on a
+# (an update push also re-triggers the workflow on this branch).
 # hosted runner.  So the build is run in slices: each slice builds for at most
 # SLICE_MINUTES and then the compiled oleans are cached, so the next slice (in
 # this run or in the next one) continues from there.  A slice that ends is kept:
@@ -70,7 +71,7 @@ jobs:
             dg-sliced-${{ env.DG_COMMIT }}-
 
       - name: Slice 1
-        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 1: time is up"
+        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 1 - time is up"
       - name: Save slice 1
         uses: actions/cache/save@v4
         with:
@@ -78,7 +79,7 @@ jobs:
           key: dg-sliced-${{ env.DG_COMMIT }}-1-${{ github.run_number }}
 
       - name: Slice 2
-        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 2: time is up"
+        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 2 - time is up"
       - name: Save slice 2
         uses: actions/cache/save@v4
         with:
@@ -86,7 +87,7 @@ jobs:
           key: dg-sliced-${{ env.DG_COMMIT }}-2-${{ github.run_number }}
 
       - name: Slice 3
-        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 3: time is up"
+        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 3 - time is up"
       - name: Save slice 3
         uses: actions/cache/save@v4
         with:
@@ -94,7 +95,7 @@ jobs:
           key: dg-sliced-${{ env.DG_COMMIT }}-3-${{ github.run_number }}
 
       - name: Slice 4
-        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 4: time is up"
+        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 4 - time is up"
       - name: Save slice 4
         uses: actions/cache/save@v4
         with:
@@ -102,7 +103,7 @@ jobs:
           key: dg-sliced-${{ env.DG_COMMIT }}-4-${{ github.run_number }}
 
       - name: Slice 5
-        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 5: time is up"
+        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 5 - time is up"
       - name: Save slice 5
         uses: actions/cache/save@v4
         with:
@@ -110,7 +111,7 @@ jobs:
           key: dg-sliced-${{ env.DG_COMMIT }}-5-${{ github.run_number }}
 
       - name: Slice 6
-        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 6: time is up"
+        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 6 - time is up"
       - name: Save slice 6
         uses: actions/cache/save@v4
         with:
@@ -118,7 +119,7 @@ jobs:
           key: dg-sliced-${{ env.DG_COMMIT }}-6-${{ github.run_number }}
 
       - name: Slice 7
-        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 7: time is up"
+        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 7 - time is up"
       - name: Save slice 7
         uses: actions/cache/save@v4
         with:
