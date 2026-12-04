@@ -1,0 +1,94 @@
+name: Poincare proof verification (external library)
+# Checks proofs/PoincareConjecture.poincare_conjecture.lean exactly as the desk
+# does: the same lint, the same pinned formal-conjectures, the same external
+# library (installed from its pinned archive, hash checked) and the same axiom
+# audit.  It runs the tools of the branch it is on, so it also tests the
+# external-library mechanism itself.
+on:
+  push:
+    branches: ["ci/verify-poincare*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-poincare-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  ELAN_HOME: /mnt/oma/elan
+  OMA_FC: /mnt/oma/fc
+  FILE: proofs/PoincareConjecture.poincare_conjecture.lean
+jobs:
+  check:
+    name: Lint, compile and audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          sparse-checkout: |
+            tools
+            data
+            proofs
+
+      - name: Write the submitted file
+        run: |
+          mkdir -p "$(dirname "$FILE")"
+          git show "HEAD:$FILE" > "$FILE"
+          wc -c "$FILE"
+
+      - name: Pinned formal-conjectures
+        id: fc
+        run: |
+          sudo mkdir -p /mnt/oma && sudo chown "$(id -u):$(id -g)" /mnt/oma
+          C=$(python3 -I -c 'import json;print(json.load(open("data/catalog.json"))["meta"]["upstreamCommit"])')
+          echo "commit=$C" >> "$GITHUB_OUTPUT"
+          git init -q "$OMA_FC" && cd "$OMA_FC"
+          git remote add origin https://github.com/google-deepmind/formal-conjectures
+          git fetch -q --depth 1 origin "$C" && git checkout -q FETCH_HEAD
+
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: |
+            /mnt/oma/elan
+            /mnt/oma/fc/.lake
+          key: lean-mnt-v1-${{ steps.fc.outputs.commit }}
+
+      - name: Lean toolchain and Mathlib cache
+        env:
+          HIT: ${{ steps.cache.outputs.cache-hit }}
+        run: |
+          echo "$ELAN_HOME/bin" >> "$GITHUB_PATH"
+          if [ "$HIT" = true ]; then echo "toolchain and Mathlib restored"; exit 0; fi
+          retry() { for i in 1 2 3 4; do "$@" && return 0; echo "attempt $i failed: $*"; sleep $((i * 20)); done; return 1; }
+          if [ ! -x "$ELAN_HOME/bin/lake" ]; then
+            retry curl -sSfL --retry 3 https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+            retry sh /tmp/elan-init.sh -y --default-toolchain none
+          fi
+          cd "$OMA_FC" && retry "$ELAN_HOME/bin/lake" exe cache get
+
+      - name: Save the Lean tree for the next run
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            /mnt/oma/elan
+            /mnt/oma/fc/.lake
+          key: lean-mnt-v1-${{ steps.fc.outputs.commit }}-verify
+
+      - name: Lint
+        run: |
+          python3 -I tools/lint.py "$FILE" data/catalog.json | tee /tmp/lint.json
+
+      - name: Install the external library
+        run: |
+          command -v zstd > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq zstd > /dev/null; }
+          tools/extlib.sh
+
+      - name: Compile and audit axioms
+        run: tools/check.sh "$FILE" verdict.json || true
+
+      - name: The verdict
+        run: |
+          cat verdict.json
+          python3 -I -c 'import json,sys; d=json.load(open("verdict.json")); print(d["verdict"], "-", d["reason"]); print(d.get("log","")[-3000:])'
