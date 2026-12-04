@@ -1,26 +1,25 @@
 import OMAReductions.R_Erdos396_erdos_396_R2_H2_R1_H2_R1_H2_R3_H2_R1
+import Mathlib
 
--- Step Erdos396.erdos_396.R2.H2.R1.H2.R1.H2.R3.H2.R1.H3
--- Credit: @brandgoett2001
+/-!
+Step `Erdos396.erdos_396.R2.H2.R1.H2.R1.H2.R3.H2.R1.H3`.
+
+A closed arithmetic side-condition of its reduction: proved directly from the
+division-with-remainder identities for `p ^ j`.
+-/
 
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R1_H2_R1_H2_R3_H2_R1.H3 := by
-  unfold OMA.R_Erdos396_erdos_396_R2_H2_R1_H2_R1_H2_R3_H2_R1.H3
   intro n p j hp
-  have hq : 0 < p ^ j := pow_pos hp j
-  generalize p ^ j = q at hq ⊢
-  have hd : 2 * n = 2 * (n % q) + q * (2 * (n / q)) := by
-    linarith [Nat.mod_add_div n q]
-  have he : 2 * n / q = 2 * (n / q) + 2 * (n % q) / q := by
-    rw [hd, Nat.add_mul_div_left _ _ hq]; omega
-  have hlt : 2 * (n % q) < 2 * q := by have := Nat.mod_lt n hq; omega
-  have hle : 2 * (n % q) / q < 2 := by
-    rw [Nat.div_lt_iff_lt_mul hq]; omega
-  rw [he]
+  have hd : 0 < p ^ j := pow_pos hp j
+  have hr : n % p ^ j < p ^ j := Nat.mod_lt n hd
+  have hsum : n % p ^ j + p ^ j * (n / p ^ j) = n := Nat.mod_add_div n (p ^ j)
   constructor
   · intro h
-    have : 1 ≤ 2 * (n % q) / q := (Nat.le_div_iff_mul_le hq).mpr (by omega)
-    omega
+    have h1 : (2 * (n / p ^ j) + 1) * p ^ j ≤ 2 * n := by nlinarith
+    exact (Nat.le_div_iff_mul_le hd).mpr h1
   · intro h
-    have h1 : 1 ≤ 2 * (n % q) / q := by omega
-    have := (Nat.le_div_iff_mul_le hq).mp h1
+    by_contra hc
+    rw [Nat.not_le] at hc
+    have h2 : 2 * n < (2 * (n / p ^ j) + 1) * p ^ j := by nlinarith
+    have h3 : (2 * n) / p ^ j < 2 * (n / p ^ j) + 1 := (Nat.div_lt_iff_lt_mul hd).mpr h2
     omega
