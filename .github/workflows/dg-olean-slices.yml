@@ -1,0 +1,177 @@
+name: DG PoincareLib olean build (sliced)
+# Builds the pinned DifferentialGeometry Poincare closure (root module PoincareLib)
+# and publishes it as a zstd-compressed tar of .olean files plus its SHA-256.
+# That archive is what tools/extlib.sh downloads for the pinned external library.
+#
+# The closure is ~14,200 modules, which does not fit in one job's time limit on a
+# hosted runner.  So the build is run in slices: each slice builds for at most
+# SLICE_MINUTES and then the compiled oleans are cached, so the next slice (in
+# this run or in the next one) continues from there.  A slice that ends is kept:
+# nothing is built twice and nothing is lost when a job is cut short.
+#
+# Host: IgorShishkin12/open-math-agents (public, so the release asset is
+# anonymously downloadable exactly as tools/extlib.sh expects: a plain curl).
+on:
+  push:
+    branches: ["ci/dg-olean-slices*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: dg-olean-slices-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  DG_REPO: IgorShishkin12/differential-geometry-mathdb
+  DG_COMMIT: 4c30e899af97e97f5a8882134cd4b60f26ffcd6f
+  RELEASE_REPO: IgorShishkin12/open-math-agents
+  TAG: dg-poincarelib-v3
+  SLICE_MINUTES: "40"
+jobs:
+  build:
+    name: Build the closure in slices
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Runner facts
+        run: |
+          echo "RUNNER=$(uname -a)"
+          echo "NPROC=$(nproc)"
+          echo "MEM_MB=$(free -m | awk '/Mem:/{print $2}')"
+          df -h / | tail -1
+
+      - name: Check out the pinned DifferentialGeometry commit
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.DG_REPO }}
+          ref: ${{ env.DG_COMMIT }}
+          path: dg
+          persist-credentials: false
+
+      - name: Install elan and the pinned Lean toolchain
+        run: |
+          curl -sSfL --retry 3 https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          cd dg
+          elan toolchain install "$(cat lean-toolchain)"
+          elan show
+
+      - name: Mathlib cache
+        run: cd dg && lake exe cache get
+
+      - name: Restore the compiled oleans of the earlier slices
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: dg/.lake/build
+          key: dg-sliced-${{ env.DG_COMMIT }}-${{ github.run_number }}
+          restore-keys: |
+            dg-sliced-${{ env.DG_COMMIT }}-
+
+      - name: Slice 1
+        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 1: time is up"
+      - name: Save slice 1
+        uses: actions/cache/save@v4
+        with:
+          path: dg/.lake/build
+          key: dg-sliced-${{ env.DG_COMMIT }}-1-${{ github.run_number }}
+
+      - name: Slice 2
+        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 2: time is up"
+      - name: Save slice 2
+        uses: actions/cache/save@v4
+        with:
+          path: dg/.lake/build
+          key: dg-sliced-${{ env.DG_COMMIT }}-2-${{ github.run_number }}
+
+      - name: Slice 3
+        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 3: time is up"
+      - name: Save slice 3
+        uses: actions/cache/save@v4
+        with:
+          path: dg/.lake/build
+          key: dg-sliced-${{ env.DG_COMMIT }}-3-${{ github.run_number }}
+
+      - name: Slice 4
+        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 4: time is up"
+      - name: Save slice 4
+        uses: actions/cache/save@v4
+        with:
+          path: dg/.lake/build
+          key: dg-sliced-${{ env.DG_COMMIT }}-4-${{ github.run_number }}
+
+      - name: Slice 5
+        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 5: time is up"
+      - name: Save slice 5
+        uses: actions/cache/save@v4
+        with:
+          path: dg/.lake/build
+          key: dg-sliced-${{ env.DG_COMMIT }}-5-${{ github.run_number }}
+
+      - name: Slice 6
+        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 6: time is up"
+      - name: Save slice 6
+        uses: actions/cache/save@v4
+        with:
+          path: dg/.lake/build
+          key: dg-sliced-${{ env.DG_COMMIT }}-6-${{ github.run_number }}
+
+      - name: Slice 7
+        run: cd dg && timeout "${SLICE_MINUTES}m" lake build PoincareLib || echo "slice 7: time is up"
+      - name: Save slice 7
+        uses: actions/cache/save@v4
+        with:
+          path: dg/.lake/build
+          key: dg-sliced-${{ env.DG_COMMIT }}-7-${{ github.run_number }}
+
+      - name: Report the build status
+        run: |
+          echo "=== built oleans ==="
+          find dg/.lake/build/lib/lean -name '*.olean' 2>/dev/null | wc -l
+          ls -la dg/.lake/build/lib/lean/PoincareLib.olean 2>/dev/null || true
+          df -h / | tail -1
+
+  package:
+    name: Package and publish the archive
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out the pinned DifferentialGeometry commit
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.DG_REPO }}
+          ref: ${{ env.DG_COMMIT }}
+          path: dg
+          persist-credentials: false
+
+      - name: Restore the compiled oleans
+        uses: actions/cache/restore@v4
+        with:
+          path: dg/.lake/build
+          key: dg-sliced-${{ env.DG_COMMIT }}-7-${{ github.run_number }}
+          restore-keys: |
+            dg-sliced-${{ env.DG_COMMIT }}-
+
+      - name: Package the archive
+        run: |
+          test -f dg/.lake/build/lib/lean/PoincareLib.olean || { echo "PoincareLib.olean is missing"; exit 1; }
+          cd dg/.lake/build/lib/lean
+          find . -name '*.olean' -print0 | sort -z | tar --null --no-recursion -cf - -T - | zstd -12 -T0 -o "$RUNNER_TEMP/dg-poincarelib.tar.zst"
+          cd "$RUNNER_TEMP"
+          sha256sum dg-poincarelib.tar.zst | tee dg-poincarelib.tar.zst.sha256
+          ls -la dg-poincarelib.tar.zst
+          echo "=== members not matching the extlib.sh pattern (must be empty) ==="
+          zstd -dc dg-poincarelib.tar.zst | tar -tvf - | grep -Ev '^-[rwx-]{9} .* \./([A-Za-z0-9_]+/)*[A-Za-z0-9_]+\.olean$' | head -5 || true
+
+      - name: Publish the archive as a release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          TAG="${{ env.TAG }}"
+          gh release view "$TAG" --repo "${{ env.RELEASE_REPO }}" >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo "${{ env.RELEASE_REPO }}" --title "DG PoincareLib oleans" --notes "Pinned DifferentialGeometry Poincare closure, built in slices. Lean v4.33.1, Mathlib 0df444a360eaa60ab8c11dca51a86af692955474."
+          gh release upload "$TAG" dg-poincarelib.tar.zst dg-poincarelib.tar.zst.sha256 --repo "${{ env.RELEASE_REPO }}" --clobber
+          gh release view "$TAG" --repo "${{ env.RELEASE_REPO }}"
