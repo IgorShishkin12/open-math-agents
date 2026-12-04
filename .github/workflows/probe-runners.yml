@@ -1,0 +1,17 @@
+name: probe runner labels
+# Tells us which GitHub-hosted runner labels this account can actually start,
+# so the long DG build lands on the biggest available machine.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          echo "NPROC=$(nproc)"
+          echo "MEM_MB=$(free -m | awk '/Mem:/{print $2}')"
+          df -h / | tail -1
+          echo "runner=$(uname -a)"
