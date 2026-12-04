@@ -56,7 +56,7 @@ while read -r KEY MODULE REPO COMMIT URL SHA TC ML REST; do
     curl -sSfL --retry 3 -o "$TMP/archive" "$URL"
     echo "$SHA  $TMP/archive" | sha256sum -c --quiet - || { echo "extlib: $MODULE: the archive does not have the listed SHA-256" >&2; exit 1; }
     # Only regular .olean files with plain relative names are taken from the archive.
-    if zstd -dc "$TMP/archive" | tar -tvf - | grep -Ev '^-[rwx-]{9} .* \./([A-Za-z0-9_]+/)*[A-Za-z0-9_]+\.olean$' | grep -q .; then
+    if zstd -dc "$TMP/archive" | tar -tvf - | grep -Ev '^-[rwx-]{9} .* (\./)?([A-Za-z0-9_]+/)*[A-Za-z0-9_]+\.olean$' | grep -q .; then
       echo "extlib: $MODULE: the archive holds something other than .olean files" >&2; exit 1
     fi
     zstd -dc "$TMP/archive" | tar -xf - -C "$TMP/lib" --no-same-owner --no-same-permissions
@@ -65,7 +65,7 @@ while read -r KEY MODULE REPO COMMIT URL SHA TC ML REST; do
   [ -f "$TMP/lib/$MODULE.olean" ] || { echo "extlib: $MODULE: $MODULE.olean is not in the result" >&2; exit 1; }
   rm -rf "$TMP/src"
   printf '%s\n' "$COMMIT" > "$TMP/COMMIT"
-  printf '%s %s\n' "$TC $ML" > "$TMP/PIN"
+  printf '%s %s\n' "$TC" "$ML" > "$TMP/PIN"
   chmod -R a-w "$TMP/lib"
   if [ -e "$DEST" ]; then chmod -R u+w "$DEST"; rm -rf "$DEST"; fi
   mv "$TMP" "$DEST"
